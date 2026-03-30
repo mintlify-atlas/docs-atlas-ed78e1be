@@ -1,0 +1,236 @@
+---
+title: "OpenAI-Compatible API"
+description: "Reference for the OpenAI-compatible REST API served by Qianfan-VL's vLLM deployment."
+---
+
+The vLLM server exposes an OpenAI-compatible REST API on port `8000`. Any client that works with the OpenAI API works with Qianfan-VL without code changes.
+
+**Base URL:** `http://localhost:8000/v1`
+
+<Note>
+  The server must be running before making requests. See [Deploy with vLLM](/inference/vllm) to start the server.
+</Note>
+
+## POST /v1/chat/completions
+
+Send a multi-modal conversation turn and receive a model-generated reply.
+
+### Request parameters
+
+<ParamField body="model" type="string" required>
+  The name passed to `--served-model-name` when the server was started. The default in the vLLM guide is `"qianfan-vl"`.
+</ParamField>
+
+<ParamField body="messages" type="object[]" required>
+  Array of conversation turns. Each message has a `role` (`"user"`, `"assistant"`, or `"system"`) and a `content` field. For multi-modal turns, `content` is an array of content parts rather than a plain string.
+
+  <Expandable title="content part types">
+    **Text part**
+
+    ```json
+    {
+      "type": "text",
+      "text": "<image>Please recognize all text in the image"
+    }
+    ```
+
+    Include the `<image>` token in the text part to indicate where the image should be referenced.
+
+    **Image URL part**
+
+    ```json
+    {
+      "type": "image_url",
+      "image_url": {
+        "url": "https://example.com/image.jpg"
+      }
+    }
+    ```
+
+    <Note>
+      `image_url.url` accepts both HTTPS URLs and base64-encoded data URIs in the form `data:image/jpeg;base64,<base64string>`.
+    </Note>
+  </Expandable>
+</ParamField>
+
+<ParamField body="max_tokens" type="number" default="512">
+  Maximum number of tokens to generate in the response.
+</ParamField>
+
+<ParamField body="temperature" type="number" default="1.0">
+  Sampling temperature. Values between `0` and `2`. Lower values produce more deterministic output; higher values increase randomness. Set to `0` for greedy decoding.
+</ParamField>
+
+<ParamField body="stream" type="boolean" default="false">
+  When `true`, the server sends incremental response chunks as server-sent events (SSE) instead of a single JSON response.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="id" type="string" required>
+  Unique identifier for the completion request.
+</ResponseField>
+
+<ResponseField name="object" type="string" required>
+  Always `"chat.completion"` for non-streaming responses.
+</ResponseField>
+
+<ResponseField name="model" type="string" required>
+  The model name as reported by the server.
+</ResponseField>
+
+<ResponseField name="choices" type="object[]" required>
+  Array of generated completions. Usually contains one element.
+
+  <Expandable title="choices fields">
+    <ResponseField name="choices[].index" type="number">
+      Zero-based index of this choice.
+    </ResponseField>
+    <ResponseField name="choices[].message" type="object">
+      The generated message with `role` (`"assistant"`) and `content` (the generated text string).
+    </ResponseField>
+    <ResponseField name="choices[].finish_reason" type="string">
+      Why generation stopped: `"stop"` (end-of-sequence token), `"length"` (hit `max_tokens`).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="usage" type="object">
+  Token counts for the request.
+
+  <Expandable title="usage fields">
+    <ResponseField name="usage.prompt_tokens" type="number">
+      Tokens in the input prompt (including image tokens).
+    </ResponseField>
+    <ResponseField name="usage.completion_tokens" type="number">
+      Tokens in the generated reply.
+    </ResponseField>
+    <ResponseField name="usage.total_tokens" type="number">
+      Sum of prompt and completion tokens.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Examples
+
+<CodeGroup>
+
+```bash curl
+curl 'http://127.0.0.1:8000/v1/chat/completions' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "model": "qianfan-vl",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/image.jpg"
+            }
+          },
+          {
+            "type": "text",
+            "text": "<image>Please recognize all text in the image"
+          }
+        ]
+      }
+    ]
+  }'
+```
+
+```python Python (openai)
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:8000/v1", api_key="unused")
+
+response = client.chat.completions.create(
+    model="qianfan-vl",
+    messages=[
+        {
+            "role": "user",
+            "content": [
+                {
+                    "type": "image_url",
+                    "image_url": {"url": "https://example.com/image.jpg"}
+                },
+                {
+                    "type": "text",
+                    "text": "<image>Please recognize all text in the image"
+                }
+            ]
+        }
+    ]
+)
+
+print(response.choices[0].message.content)
+```
+
+</CodeGroup>
+
+### Example response
+
+```json
+{
+  "id": "chatcmpl-abc123",
+  "object": "chat.completion",
+  "model": "qianfan-vl",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "The image contains the text: ..."
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1280,
+    "completion_tokens": 64,
+    "total_tokens": 1344
+  }
+}
+```
+
+## Using base64 images
+
+You can send images directly without hosting them at a URL by encoding them as base64 data URIs.
+
+```python
+import base64
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:8000/v1", api_key="unused")
+
+with open("./example/scene_ocr.png", "rb") as f:
+    image_data = base64.b64encode(f.read()).decode("utf-8")
+
+response = client.chat.completions.create(
+    model="qianfan-vl",
+    messages=[
+        {
+            "role": "user",
+            "content": [
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": f"data:image/png;base64,{image_data}"
+                    }
+                },
+                {
+                    "type": "text",
+                    "text": "<image>Please recognize all text in the image"
+                }
+            ]
+        }
+    ]
+)
+
+print(response.choices[0].message.content)
+```
+
+<Tip>
+  Base64 data URIs are useful when the image is not publicly accessible or when you want to avoid an extra network round-trip from the vLLM server to fetch the image.
+</Tip>

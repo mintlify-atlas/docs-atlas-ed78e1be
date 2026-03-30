@@ -1,0 +1,78 @@
+---
+title: "Introduction"
+description: "Qianfan-VL is an enterprise-grade vision-language model family from Baidu, purpose-built for production OCR, document understanding, and multimodal reasoning."
+---
+
+## What is Qianfan-VL?
+
+**Qianfan-VL Series** is a family of domain-enhanced vision-language models built for enterprise users who need production-grade visual understanding. The series delivers deep optimization for high-frequency industrial deployment scenarios — from document parsing and OCR to complex visual reasoning — while retaining strong general-purpose multimodal capabilities.
+
+The series spans 3B to 70B parameters, giving you a single model family that scales from edge devices to large cloud servers. Whether you need real-time OCR on a resource-constrained device or offline synthesis with complex mathematical reasoning, Qianfan-VL has a model sized for the job.
+
+<Info>
+  Qianfan-VL is built on InternVL with multi-stage domain enhancement training. It was developed by Baidu AI Cloud's Qianfan team and trained on 5,000+ Kunlun P800 chips processing over 3T tokens.
+</Info>
+
+## Core value proposition
+
+Qianfan-VL is designed for teams that need more than a general-purpose vision-language model. Its three pillars are:
+
+<CardGroup cols={3}>
+  <Card title="Production-ready OCR" icon="file-magnifying-glass">
+    Full-scenario OCR covering handwriting, printed text, scene text, mathematical formulas, tables, and charts. Supports Chinese, English, and multilingual documents.
+  </Card>
+  <Card title="Document understanding" icon="file-lines">
+    Complex layout parsing — tables, charts, structured forms — without chaining multiple models. Qianfan-OCR unifies detection, recognition, and reasoning in a single 4B model.
+  </Card>
+  <Card title="Multimodal reasoning" icon="brain">
+    Chain-of-Thought support in 8B and 70B variants enables step-by-step reasoning for mathematics, science problems, chart analysis, and teaching applications.
+  </Card>
+</CardGroup>
+
+## Use cases
+
+Qianfan-VL is optimized for the following enterprise scenarios:
+
+<AccordionGroup>
+  <Accordion title="Document parsing and layout analysis" icon="file-contract">
+    Extract structured information from complex documents including invoices, contracts, research papers, and forms. Qianfan-OCR's Layout-as-Thought mechanism reasons about bounding boxes, element types, and reading order before generating output — similar to Chain-of-Thought for document layout.
+  </Accordion>
+  <Accordion title="Mathematical and scientific reasoning" icon="square-root-variable">
+    The 8B and 70B models support Chain-of-Thought for multi-step mathematical reasoning. Use cases include teaching assistance, photo-based problem solving, automatic grading, and scientific figure interpretation.
+  </Accordion>
+  <Accordion title="Edge and real-time OCR" icon="bolt">
+    The 3B model is optimized for edge deployment with low memory footprint and fast inference. It handles real-time OCR tasks such as scene text recognition, handwriting digitization, and printed document scanning on resource-constrained hardware.
+  </Accordion>
+  <Accordion title="Chart and table analysis" icon="chart-bar">
+    All models support chart understanding and table extraction. The 70B model achieves 89.6 on ChartQA_TEST and 94.75 on DocVQA_VAL, making it well-suited for business intelligence and data extraction pipelines.
+  </Accordion>
+  <Accordion title="Offline data synthesis" icon="database">
+    The 70B model's high accuracy and CoT support make it a strong candidate for generating high-quality synthetic training data for downstream tasks.
+  </Accordion>
+</AccordionGroup>
+
+## Architecture foundation
+
+Qianfan-VL is built on InternVL with a four-stage progressive domain enhancement training strategy:
+
+1. **Cross-modal alignment** — Establishes the visual-language connection from pretrained vision and language encoders.
+2. **General knowledge injection** — Broadens the model's general visual understanding capabilities.
+3. **Domain-enhanced knowledge injection** — Targets OCR, document parsing, mathematical reasoning, and chart/table understanding with carefully curated data pipelines.
+4. **Post-training alignment** — Instruction tuning and RLHF to produce models that follow user instructions precisely.
+
+Training used Baidu's self-developed Kunlun P800 chips with a 3D parallel training strategy and communication-computation fusion technology, achieving 90%+ cluster scaling efficiency.
+
+<Note>
+  The Qianfan-OCR model introduces **Layout-as-Thought** — an optional `<think>` reasoning phase where the model reasons about document structure before generating output. This is described further in the [Qianfan-OCR capabilities page](/capabilities/qianfan-ocr).
+</Note>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Install dependencies and run your first inference in minutes.
+  </Card>
+  <Card title="Model overview" icon="layer-group" href="/model-overview">
+    Compare all model variants and choose the right one for your use case.
+  </Card>
+</CardGroup>

@@ -1,0 +1,62 @@
+---
+title: "Data synthesis"
+description: "How Qianfan-VL's multi-task data synthesis pipeline produces high-quality training data for OCR, document understanding, and mathematical reasoning."
+---
+
+## Overview
+
+High-quality domain data is scarce for many of the tasks Qianfan-VL targets. To address this, the team built **multi-task data synthesis pipelines** that produce training data at scale across six core task categories. The goal is to achieve strong generalization in long-tail scenarios — rare document layouts, unusual handwriting styles, edge-case formulas — that do not appear in sufficient quantity in naturally collected datasets.
+
+## Task coverage
+
+<CardGroup cols={3}>
+  <Card title="Document recognition" icon="file-lines">
+    Synthesis of diverse document layouts covering printed text, handwriting, multi-column layouts, and mixed-language content for full-scenario document parsing.
+  </Card>
+  <Card title="Mathematical problem-solving" icon="square-root-variable">
+    Generation of mathematical problems with intermediate reasoning steps, supporting the Chain-of-Thought capabilities of the 8B and 70B models.
+  </Card>
+  <Card title="Chart understanding" icon="chart-bar">
+    Programmatic generation of charts — bar, line, pie, scatter — paired with structured question-answer annotations covering values, trends, and comparisons.
+  </Card>
+  <Card title="Table recognition" icon="table">
+    Synthesis of tables with varied structures: merged cells, nested headers, sparse data, and mixed text/numeric content, covering complex layouts found in real enterprise documents.
+  </Card>
+  <Card title="Formula recognition" icon="square-root-variable">
+    Production of mathematical and scientific formulas in both inline and display forms, covering standard notation as well as domain-specific symbols.
+  </Card>
+  <Card title="Natural scene OCR" icon="image">
+    Generation of text-in-the-wild samples covering scene text on signs, storefronts, and objects, including perspective distortion, occlusion, and varied lighting conditions.
+  </Card>
+</CardGroup>
+
+## Synthesis approach
+
+The pipeline combines two complementary methods to produce diverse, realistic training data:
+
+**Traditional CV model integration** — Existing computer vision models (detection, segmentation, layout analysis) are used as components within the synthesis pipeline. They provide structured annotations, spatial layouts, and intermediate representations that serve as building blocks for generating complex training samples.
+
+**Programmatic generation** — Rendering engines and rule-based systems produce training samples from scratch, enabling precise control over data distribution. This is particularly effective for charts, tables, and formulas where exact ground truth is known by construction.
+
+### Intermediate process data
+
+A key design choice is the construction of **intermediate process data** — annotations that capture not just the final answer but the reasoning or structural steps involved in reaching it. This supports the model's Chain-of-Thought capabilities and improves performance on tasks that require understanding document structure before extracting information.
+
+## Long-tail generalization
+
+Real-world enterprise documents contain edge cases that are underrepresented in naturally collected data: unusual table layouts, handwritten formulas, low-contrast scene text, documents in less common scripts. The synthesis pipeline is designed explicitly to generate samples that cover these long-tail scenarios, improving the model's robustness in production deployments.
+
+<Note>
+  The data synthesis pipeline described here feeds the domain-enhanced knowledge injection stage (stage 3) of the four-stage progressive training strategy. See the [Training Pipeline](/training/pipeline) page for how each stage uses this data.
+</Note>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Training pipeline" icon="arrows-spin" href="/training/pipeline">
+    The four-stage training strategy and large-scale compute infrastructure.
+  </Card>
+  <Card title="OCR and document capabilities" icon="file-magnifying-glass" href="/capabilities/ocr-document">
+    What the model can do with documents, OCR, tables, and charts at inference time.
+  </Card>
+</CardGroup>

@@ -1,97 +1,91 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Qianfan-VL Documentation"
+description: "Domain-enhanced vision-language models for enterprise OCR, document understanding, and multimodal reasoning — from 3B edge models to 70B cloud powerhouses."
 ---
 
-## Setting up
+Qianfan-VL is a family of vision-language models built for production enterprise use. The series spans 3B to 70B parameters, covering edge real-time scenarios through complex cloud-based reasoning, with deep optimization for OCR, document parsing, and mathematical problem-solving.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Run your first Qianfan-VL inference in minutes using Transformers or vLLM.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Model Overview" icon="layer-group" href="/model-overview">
+    Compare the 3B, 8B, 70B, and Qianfan-OCR variants to pick the right model for your use case.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="OCR & Document Understanding" icon="file-lines" href="/capabilities/ocr-document">
+    Full-scenario OCR including handwriting, scene text, tables, charts, and formulas.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Chain-of-Thought Reasoning" icon="brain" href="/capabilities/chain-of-thought">
+    Enable step-by-step reasoning for math, science, and complex visual problems.
   </Card>
-</Columns>
+  <Card title="Deploy with vLLM" icon="server" href="/inference/vllm">
+    High-throughput inference with an OpenAI-compatible API using the vLLM serving stack.
+  </Card>
+  <Card title="Benchmarks" icon="chart-bar" href="/benchmarks/general">
+    See how Qianfan-VL compares against InternVL3 and Qwen2.5-VL on leading benchmarks.
+  </Card>
+</CardGroup>
 
-## Create beautiful pages
+## Get started in three steps
 
-Everything you need to create world-class documentation.
+<Steps>
+  <Step title="Install dependencies">
+    Install the required Python packages to load and run Qianfan-VL models locally.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+    ```bash
+    pip install transformers torch torchvision pillow
+    ```
+  </Step>
+  <Step title="Load a model">
+    Choose your model size — 3B for edge, 8B for server-side, 70B for complex reasoning — and load it with HuggingFace Transformers.
 
-## Need inspiration?
+    ```python
+    from transformers import AutoModel, AutoTokenizer
+    import torch
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+    MODEL_PATH = "baidu/Qianfan-VL-8B"
+    model = AutoModel.from_pretrained(
+        MODEL_PATH,
+        torch_dtype=torch.bfloat16,
+        trust_remote_code=True,
+        device_map="auto"
+    ).eval()
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH, trust_remote_code=True)
+    ```
+  </Step>
+  <Step title="Run inference">
+    Pass an image and a text prompt to get a response from the model.
+
+    ```python
+    from PIL import Image
+    import torch
+
+    # Load and preprocess your image
+    pixel_values = load_image("./image.png").to(torch.bfloat16)
+
+    # Run inference
+    with torch.no_grad():
+        response = model.chat(
+            tokenizer,
+            pixel_values=pixel_values,
+            question="<image>Please recognize all text in the image",
+            generation_config={"max_new_tokens": 512},
+            verbose=False
+        )
+    print(response)
+    ```
+  </Step>
+</Steps>
+
+## Model family at a glance
+
+| Model | Parameters | Context | Chain-of-Thought | Best for |
+|---|---|---|---|---|
+| **Qianfan-VL-3B** | 3B | 32k | No | Edge / real-time OCR |
+| **Qianfan-VL-8B** | 8B | 32k | Yes | Server-side general use |
+| **Qianfan-VL-70B** | 70B | 32k | Yes | Complex reasoning / data synthesis |
+| **Qianfan-OCR** | 4B | — | Yes (Layout-as-Thought) | End-to-end document parsing |
+
+<Note>
+All models are available on [HuggingFace](https://huggingface.co/collections/baidu/qianfan-vl) and [ModelScope](https://modelscope.cn/organization/baidu-qianfan).
+</Note>

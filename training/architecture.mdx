@@ -1,0 +1,102 @@
+---
+title: "Model Architecture"
+description: "How Qianfan-VL models are structured — the InternVL foundation, multi-size family, image processing pipeline, and key implementation details."
+---
+
+## Foundation
+
+Qianfan-VL is built on the **InternVL architecture family**, using `InternVLChatModel` as its base implementation. Models are loaded with `trust_remote_code=True` because the architecture uses a custom model class not included in the default Transformers library.
+
+```python
+from transformers import AutoModel, AutoTokenizer
+
+model = AutoModel.from_pretrained(
+    "baidu/Qianfan-VL-8B",
+    torch_dtype=torch.bfloat16,
+    trust_remote_code=True,
+    device_map="auto"
+).eval()
+```
+
+<Note>
+  When deploying with vLLM, pass `--hf-overrides '{"architectures":["InternVLChatModel"],"model_type":"internvl_chat"}'` to ensure the correct architecture is loaded.
+</Note>
+
+## Model family
+
+Qianfan-VL provides three model sizes to cover deployments from edge devices to large cloud servers. All variants share a unified architecture and the same 32k context length.
+
+| Model | Parameters | Context length | CoT support |
+|---|---|---|---|
+| **Qianfan-VL-3B** | 3B | 32k | No |
+| **Qianfan-VL-8B** | 8B | 32k | Yes |
+| **Qianfan-VL-70B** | 70B | 32k | Yes |
+
+All models run in **bfloat16** precision. Use `torch_dtype=torch.bfloat16` when loading.
+
+## Image processing
+
+Qianfan-VL uses a **dynamic tiling** strategy that preserves the original aspect ratio of each input image. Rather than squashing every image to a fixed square, the preprocessor selects a tile grid whose aspect ratio most closely matches the input, then splits the resized image into fixed-size tiles.
+
+### Tile parameters
+
+| Parameter | Value |
+|---|---|
+| Tile size | 448 × 448 pixels |
+| Max tiles (`max_num`) | 12 |
+| Thumbnail | Optional — one additional downsampled tile |
+| Interpolation | BICUBIC |
+
+### Normalization
+
+All tiles are normalized using **ImageNet statistics**:
+
+| Channel | Mean | Std |
+|---|---|---|
+| R | 0.485 | 0.229 |
+| G | 0.456 | 0.224 |
+| B | 0.406 | 0.225 |
+
+### Preprocessing pipeline
+
+The full image loading pipeline converts the input to RGB, selects the optimal tile grid, splits the image into tiles, optionally appends a thumbnail, and normalizes each tile:
+
+```python
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
+
+def build_transform(input_size):
+    MEAN, STD = IMAGENET_MEAN, IMAGENET_STD
+    transform = T.Compose([
+        T.Lambda(lambda img: img.convert('RGB') if img.mode != 'RGB' else img),
+        T.Resize((input_size, input_size), interpolation=InterpolationMode.BICUBIC),
+        T.ToTensor(),
+        T.Normalize(mean=MEAN, std=STD)
+    ])
+    return transform
+
+def load_image(image_file, input_size=448, max_num=12):
+    image = Image.open(image_file).convert('RGB')
+    transform = build_transform(input_size=input_size)
+    images = dynamic_preprocess(image, image_size=input_size, use_thumbnail=True, max_num=max_num)
+    pixel_values = [transform(image) for image in images]
+    pixel_values = torch.stack(pixel_values)
+    return pixel_values
+```
+
+The `dynamic_preprocess` function enumerates all valid tile grid configurations up to `max_num=12` total tiles, scores each by aspect ratio difference against the input image, and selects the best match. A thumbnail tile (a downsampled full image at 448 × 448) is appended when `use_thumbnail=True` and the image spans more than one tile.
+
+## Domain enhancement
+
+The model's general InternVL foundation is extended through a **four-stage progressive training strategy** that incrementally builds domain-specific capability without sacrificing general performance. The four stages are: cross-modal alignment, general knowledge injection, domain-enhanced knowledge injection, and post-training alignment. This training process is detailed in the [Training Pipeline](/training/pipeline) page.
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Training pipeline" icon="arrows-spin" href="/training/pipeline">
+    The four-stage training strategy and large-scale compute infrastructure.
+  </Card>
+  <Card title="Data synthesis" icon="flask" href="/training/data-synthesis">
+    How high-quality training data is produced across OCR and document tasks.
+  </Card>
+</CardGroup>

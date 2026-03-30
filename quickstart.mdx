@@ -1,80 +1,239 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Quick start"
+description: "Install Qianfan-VL and run your first vision-language inference using the Transformers library or vLLM."
 ---
 
-## Get started in three steps
+## Prerequisites
 
-Get your documentation site running locally and make your first customization.
+- Python 3.8 or later
+- A CUDA-capable GPU (at least 8 GB VRAM for 3B, 24 GB for 8B, 80 GB+ for 70B)
+- PyTorch with CUDA support installed
 
-### Step 1: Set up your local environment
+<Info>
+  Models are loaded in `bfloat16` precision by default. Make sure your GPU supports `bfloat16` (Ampere architecture or newer recommended).
+</Info>
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+## Using Transformers
 
-### Step 2: Deploy your changes
+<Steps>
+  <Step title="Install dependencies">
+    Install the required Python packages:
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    ```bash
+    pip install transformers torch torchvision pillow
+    ```
+  </Step>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+  <Step title="Choose a model">
+    Select a model based on your hardware and use case. See [Model overview](/model-overview) for a full comparison.
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    <Tabs>
+      <Tab title="3B (edge)">
+        Best for edge devices, real-time OCR, and memory-constrained environments.
 
-### Step 3: Go live
+        ```python
+        MODEL_PATH = "baidu/Qianfan-VL-3B"
+        ```
+      </Tab>
+      <Tab title="8B (server)">
+        Recommended for server-side general use and fine-tuning. Supports Chain-of-Thought.
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+        ```python
+        MODEL_PATH = "baidu/Qianfan-VL-8B"
+        ```
+      </Tab>
+      <Tab title="70B (cloud)">
+        Highest accuracy for complex reasoning and offline data synthesis.
+
+        ```python
+        MODEL_PATH = "baidu/Qianfan-VL-70B"
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Load the model and tokenizer">
+    ```python
+    import torch
+    from transformers import AutoModel, AutoTokenizer
+
+    MODEL_PATH = "Baidu/Qianfan-VL-8B"  # or Qianfan-VL-3B, Qianfan-VL-70B
+    model = AutoModel.from_pretrained(
+        MODEL_PATH,
+        torch_dtype=torch.bfloat16,
+        trust_remote_code=True,
+        device_map="auto"
+    ).eval()
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH, trust_remote_code=True)
+    ```
+
+    <Note>
+      `device_map="auto"` automatically distributes the model across available GPUs. For the 70B model on a single GPU, ensure you have sufficient VRAM or use a multi-GPU setup.
+    </Note>
+  </Step>
+
+  <Step title="Define image preprocessing utilities">
+    Qianfan-VL uses dynamic tiling to handle images of varying aspect ratios. Copy these utility functions into your project:
+
+    ```python
+    import torch
+    import torchvision.transforms as T
+    from torchvision.transforms.functional import InterpolationMode
+    from PIL import Image
+
+    IMAGENET_MEAN = (0.485, 0.456, 0.406)
+    IMAGENET_STD = (0.229, 0.224, 0.225)
+
+    def build_transform(input_size):
+        MEAN, STD = IMAGENET_MEAN, IMAGENET_STD
+        transform = T.Compose([
+            T.Lambda(lambda img: img.convert('RGB') if img.mode != 'RGB' else img),
+            T.Resize((input_size, input_size), interpolation=InterpolationMode.BICUBIC),
+            T.ToTensor(),
+            T.Normalize(mean=MEAN, std=STD)
+        ])
+        return transform
+
+    def find_closest_aspect_ratio(aspect_ratio, target_ratios, width, height, image_size):
+        best_ratio_diff = float('inf')
+        best_ratio = (1, 1)
+        area = width * height
+        for ratio in target_ratios:
+            target_aspect_ratio = ratio[0] / ratio[1]
+            ratio_diff = abs(aspect_ratio - target_aspect_ratio)
+            if ratio_diff < best_ratio_diff:
+                best_ratio_diff = ratio_diff
+                best_ratio = ratio
+            elif ratio_diff == best_ratio_diff:
+                if area > 0.5 * image_size * image_size * ratio[0] * ratio[1]:
+                    best_ratio = ratio
+        return best_ratio
+
+    def dynamic_preprocess(image, min_num=1, max_num=12, image_size=448, use_thumbnail=False):
+        orig_width, orig_height = image.size
+        aspect_ratio = orig_width / orig_height
+        # calculate the existing image aspect ratio
+        target_ratios = set(
+            (i, j) for n in range(min_num, max_num + 1) for i in range(1, n + 1) for j in range(1, n + 1) if
+            i * j <= max_num and i * j >= min_num)
+        target_ratios = sorted(target_ratios, key=lambda x: x[0] * x[1])
+        # find the closest aspect ratio to the target
+        target_aspect_ratio = find_closest_aspect_ratio(
+            aspect_ratio, target_ratios, orig_width, orig_height, image_size)
+        # calculate the target width and height
+        target_width = image_size * target_aspect_ratio[0]
+        target_height = image_size * target_aspect_ratio[1]
+        blocks = target_aspect_ratio[0] * target_aspect_ratio[1]
+        # resize the image
+        resized_img = image.resize((target_width, target_height))
+        processed_images = []
+        for i in range(blocks):
+            box = (
+                (i % (target_width // image_size)) * image_size,
+                (i // (target_width // image_size)) * image_size,
+                ((i % (target_width // image_size)) + 1) * image_size,
+                ((i // (target_width // image_size)) + 1) * image_size
+            )
+            # split the image
+            split_img = resized_img.crop(box)
+            processed_images.append(split_img)
+        assert len(processed_images) == blocks
+        if use_thumbnail and len(processed_images) != 1:
+            thumbnail_img = image.resize((image_size, image_size))
+            processed_images.append(thumbnail_img)
+        return processed_images
+
+    def load_image(image_file, input_size=448, max_num=12):
+        image = Image.open(image_file).convert('RGB')
+        transform = build_transform(input_size=input_size)
+        images = dynamic_preprocess(image, image_size=input_size, use_thumbnail=True, max_num=max_num)
+        pixel_values = [transform(image) for image in images]
+        pixel_values = torch.stack(pixel_values)
+        return pixel_values
+    ```
+  </Step>
+
+  <Step title="Run inference">
+    Load an image and send it to the model with a text prompt:
+
+    ```python
+    # Load and process image
+    pixel_values = load_image("./example/scene_ocr.png").to(torch.bfloat16)
+
+    # Inference
+    prompt = "<image>Please recognize all text in the image"
+    with torch.no_grad():
+        response = model.chat(
+            tokenizer,
+            pixel_values=pixel_values,
+            question=prompt,
+            generation_config={"max_new_tokens": 512},
+            verbose=False
+        )
+    print(response)
+    ```
+
+    The `<image>` token in the prompt tells the model where to insert the visual context. Always include it when passing `pixel_values`.
+  </Step>
+</Steps>
+
+## Using vLLM
+
+vLLM provides an OpenAI-compatible API for high-throughput inference. This is the recommended option for serving Qianfan-VL in production.
+
+<CodeGroup>
+
+```bash Start the vLLM service
+docker run -d --name qianfan-vl \
+  --gpus all \
+  -v /path/to/Qianfan-VL-8B:/model \
+  -p 8000:8000 \
+  --ipc=host \
+  vllm/vllm-openai:latest \
+  --model /model \
+  --served-model-name qianfan-vl \
+  --trust-remote-code \
+  --hf-overrides '{"architectures":["InternVLChatModel"],"model_type":"internvl_chat"}'
+```
+
+```bash Call the API
+curl 'http://127.0.0.1:8000/v1/chat/completions' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "model": "qianfan-vl",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/image.jpg"
+            }
+          },
+          {
+            "type": "text",
+            "text": "<image>Please recognize all text in the image"
+          }
+        ]
+      }
+    ]
+  }'
+```
+
+</CodeGroup>
+
+<Tip>
+  For full vLLM configuration options, batching strategies, and multi-GPU setup, see the [vLLM inference guide](/inference/vllm).
+</Tip>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Model overview" icon="layer-group" href="/model-overview">
+    Compare all model variants and download links.
+  </Card>
+  <Card title="OCR and document understanding" icon="file-lines" href="/capabilities/ocr-document">
+    Learn about full-scenario OCR capabilities and document parsing.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

@@ -1,0 +1,160 @@
+---
+title: "Chain-of-Thought reasoning"
+description: "Step-by-step visual reasoning for math, science, and teaching applications — available in Qianfan-VL-8B and 70B."
+---
+
+## Overview
+
+Chain-of-Thought (CoT) allows the model to reason step-by-step before producing a final answer. Rather than returning a direct response, the model traces through intermediate logic — making it significantly more reliable for problems that require multi-step computation, spatial reasoning, or scientific analysis.
+
+<Note>
+  CoT is supported by the **8B and 70B** model variants only. The 3B model does not support Chain-of-Thought reasoning. For edge deployments requiring math or science QA, use the 8B model as the minimum.
+</Note>
+
+## What CoT enables
+
+When you pass a thinking-style prompt, the model produces explicit reasoning steps before its final answer. This is especially effective for:
+
+- **Mathematical problems** — arithmetic, algebra, geometry, and multi-step word problems with visual context (e.g., a photo of a whiteboard equation)
+- **Science problems** — interpreting diagrams, charts, and experiment results with logical deduction
+- **Chart analysis** — reasoning about trends, extracting values, and drawing conclusions from visual data
+- **Multi-step document QA** — breaking down complex questions that span multiple regions of a document
+
+## Use cases
+
+<CardGroup cols={3}>
+  <Card title="Teaching assistance" icon="graduation-cap">
+    Solve student math problems from photos with step-by-step explanations, showing the reasoning process alongside the final answer.
+  </Card>
+  <Card title="Photo problem-solving" icon="camera">
+    Accept a picture of a handwritten or printed problem and produce a fully worked solution with intermediate steps.
+  </Card>
+  <Card title="Automatic grading" icon="square-check">
+    Evaluate student answers against worked solutions, identifying where reasoning diverges from the correct path.
+  </Card>
+</CardGroup>
+
+## How to enable CoT
+
+To activate Chain-of-Thought, include a thinking-style instruction in your prompt. Ask the model to reason step by step or explain its work before giving the final answer.
+
+```python
+prompt = "<image>Please think step by step and solve the math problem in the image."
+```
+
+The model will produce intermediate reasoning before reaching its conclusion. You can also be more explicit:
+
+```python
+prompt = "<image>Analyze the problem carefully. Show each step of your reasoning, then provide the final answer."
+```
+
+## Benchmarks
+
+The table below shows Qianfan-VL-8B and 70B performance on mathematical reasoning benchmarks. The 3B model is excluded as it does not support CoT.
+
+<Note>
+  Bold values indicate top-2 rankings among all models in the comparison.
+</Note>
+
+| Benchmark | Qianfan-VL-8B | Qianfan-VL-70B | InternVL3-8B | InternVL3-78B | Qwen2.5-VL-7B | Qwen2.5-VL-72B |
+|---|---|---|---|---|---|---|
+| **MathVista-mini** | 69.19 | **78.6** | 69.5 | 71.1 | 69.5 | 70.1 |
+| **MathVision** | 32.82 | **50.29** | 21.48 | 33.48 | 29.61 | 34.8 |
+| **MathVerse** | 48.4 | **61.04** | 30.96 | 43.32 | 43.68 | 49.26 |
+| **ChartQA Pro** | 50.41 | **52** | 19.38 | 47.92 | 37.32 | 44.43 |
+| **HallusionBench** | 51.72 | **54.52** | 49.7 | 40.5 | 49.2 | 40.2 |
+
+## Code example
+
+The example below passes a math problem image to the 8B model with a CoT-style prompt.
+
+```python
+import torch
+from transformers import AutoModel, AutoTokenizer
+from PIL import Image
+import torchvision.transforms as T
+from torchvision.transforms.functional import InterpolationMode
+
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
+
+def build_transform(input_size):
+    MEAN, STD = IMAGENET_MEAN, IMAGENET_STD
+    transform = T.Compose([
+        T.Lambda(lambda img: img.convert('RGB') if img.mode != 'RGB' else img),
+        T.Resize((input_size, input_size), interpolation=InterpolationMode.BICUBIC),
+        T.ToTensor(),
+        T.Normalize(mean=MEAN, std=STD)
+    ])
+    return transform
+
+def load_image(image_file, input_size=448, max_num=12):
+    image = Image.open(image_file).convert('RGB')
+    transform = build_transform(input_size=input_size)
+    orig_width, orig_height = image.size
+    aspect_ratio = orig_width / orig_height
+    target_ratios = sorted(
+        set(
+            (i, j) for n in range(1, max_num + 1)
+            for i in range(1, n + 1) for j in range(1, n + 1)
+            if i * j <= max_num and i * j >= 1
+        ),
+        key=lambda x: x[0] * x[1]
+    )
+    best_ratio = min(target_ratios, key=lambda r: abs(aspect_ratio - r[0] / r[1]))
+    target_width = input_size * best_ratio[0]
+    target_height = input_size * best_ratio[1]
+    resized_img = image.resize((target_width, target_height))
+    processed_images = [
+        resized_img.crop((
+            (i % best_ratio[0]) * input_size,
+            (i // best_ratio[0]) * input_size,
+            ((i % best_ratio[0]) + 1) * input_size,
+            ((i // best_ratio[0]) + 1) * input_size,
+        ))
+        for i in range(best_ratio[0] * best_ratio[1])
+    ]
+    processed_images.append(image.resize((input_size, input_size)))
+    return torch.stack([transform(img) for img in processed_images])
+
+# Use the 8B or 70B model — 3B does not support CoT
+MODEL_PATH = "Baidu/Qianfan-VL-8B"
+model = AutoModel.from_pretrained(
+    MODEL_PATH,
+    torch_dtype=torch.bfloat16,
+    trust_remote_code=True,
+    device_map="auto"
+).eval()
+tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH, trust_remote_code=True)
+
+# Load a math problem image
+pixel_values = load_image("./math_problem.png").to(torch.bfloat16)
+
+# CoT-style prompt: ask the model to reason step by step
+prompt = "<image>Please think step by step and solve the math problem in the image. Show all intermediate steps before giving the final answer."
+
+with torch.no_grad():
+    response = model.chat(
+        tokenizer,
+        pixel_values=pixel_values,
+        question=prompt,
+        generation_config={"max_new_tokens": 1024},
+        verbose=False
+    )
+print(response)
+```
+
+<Warning>
+  Do not use the 3B model (`Qianfan-VL-3B`) for Chain-of-Thought tasks. It does not support CoT and will not produce step-by-step reasoning. Use the 8B model as the minimum for math or science reasoning workflows.
+</Warning>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Multimodal reasoning" icon="eye" href="/capabilities/multimodal-reasoning">
+    General visual understanding, object counting, grounding, and science QA.
+  </Card>
+  <Card title="Model overview" icon="layer-group" href="/model-overview">
+    Compare all model variants and their CoT support status.
+  </Card>
+</CardGroup>

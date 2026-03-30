@@ -1,0 +1,137 @@
+---
+title: "OCR & Document Understanding"
+description: "Full-scenario OCR and complex document parsing across handwriting, printed text, scene text, formulas, tables, and charts — with Chinese, English, and multilingual support."
+---
+
+## Overview
+
+Qianfan-VL is optimized for high-frequency enterprise OCR and document understanding workflows. All three model sizes (3B, 8B, 70B) include enhanced OCR capabilities, making it possible to handle production document workloads from edge devices to cloud servers.
+
+## Capability types
+
+<CardGroup cols={2}>
+  <Card title="Full-scenario OCR" icon="font">
+    Recognizes handwriting, printed text, scene text, and mathematical formulas from a wide range of image sources and conditions.
+  </Card>
+  <Card title="Complex layout understanding" icon="table-cells">
+    Parses tables, understands charts, and structures documents — extracting information from complex, multi-element layouts.
+  </Card>
+  <Card title="Multi-language support" icon="language">
+    Processes Chinese, English, and multilingual documents within a single model, with no language-specific switching required.
+  </Card>
+  <Card title="Chart and diagram understanding" icon="chart-bar">
+    Interprets bar charts, line graphs, pie charts, and infographics — extracting data and answering questions about visual content.
+  </Card>
+</CardGroup>
+
+## Benchmarks
+
+The table below shows Qianfan-VL performance on standard OCR and document understanding benchmarks, compared against InternVL3 and Qwen2.5-VL models of similar sizes.
+
+<Note>
+  Bold values indicate top-2 rankings among all models in the comparison.
+</Note>
+
+| Benchmark | Qianfan-VL-3B | Qianfan-VL-8B | Qianfan-VL-70B | InternVL3-8B | InternVL3-78B | Qwen2.5-VL-3B | Qwen2.5-VL-7B | Qwen2.5-VL-72B |
+|---|---|---|---|---|---|---|---|---|
+| **OCRBench** | 831 | 854 | 873 | **881** | 847 | 810 | **883** | 874 |
+| **AI2D_TEST** | 81.38 | **85.07** | **87.73** | **85.07** | 83.55 | 77.07 | 80.47 | 83.84 |
+| **DocVQA_VAL** | 90.85 | 93.54 | 94.75 | 92.04 | 83.82 | 92.71 | **94.91** | **95.75** |
+| **ChartQA_TEST** | 81.79 | **87.72** | **89.6** | 85.76 | 82.04 | 83.4 | 86.68 | 87.16 |
+| **TextVQA_VAL** | 80.11 | 82.13 | **84.48** | 82.15 | 83.52 | 79.09 | **84.96** | 83.26 |
+| **OCRVQA_TEST** | 66.15 | 68.98 | **74.06** | 39.03 | 35.58 | 69.24 | **71.02** | 66.80 |
+
+## Code example
+
+The example below runs OCR inference on an image using `model.chat()`. The `<image>` token tells the model where to insert the visual context.
+
+```python
+import torch
+import torchvision.transforms as T
+from torchvision.transforms.functional import InterpolationMode
+from transformers import AutoModel, AutoTokenizer
+from PIL import Image
+
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
+
+def build_transform(input_size):
+    MEAN, STD = IMAGENET_MEAN, IMAGENET_STD
+    transform = T.Compose([
+        T.Lambda(lambda img: img.convert('RGB') if img.mode != 'RGB' else img),
+        T.Resize((input_size, input_size), interpolation=InterpolationMode.BICUBIC),
+        T.ToTensor(),
+        T.Normalize(mean=MEAN, std=STD)
+    ])
+    return transform
+
+def load_image(image_file, input_size=448, max_num=12):
+    image = Image.open(image_file).convert('RGB')
+    transform = build_transform(input_size=input_size)
+    orig_width, orig_height = image.size
+    aspect_ratio = orig_width / orig_height
+    target_ratios = set(
+        (i, j) for n in range(1, max_num + 1)
+        for i in range(1, n + 1) for j in range(1, n + 1)
+        if i * j <= max_num and i * j >= 1
+    )
+    target_ratios = sorted(target_ratios, key=lambda x: x[0] * x[1])
+    best_ratio = min(target_ratios, key=lambda r: abs(aspect_ratio - r[0] / r[1]))
+    target_width = input_size * best_ratio[0]
+    target_height = input_size * best_ratio[1]
+    resized_img = image.resize((target_width, target_height))
+    blocks = best_ratio[0] * best_ratio[1]
+    processed_images = []
+    for i in range(blocks):
+        box = (
+            (i % best_ratio[0]) * input_size,
+            (i // best_ratio[0]) * input_size,
+            ((i % best_ratio[0]) + 1) * input_size,
+            ((i // best_ratio[0]) + 1) * input_size,
+        )
+        processed_images.append(resized_img.crop(box))
+    thumbnail = image.resize((input_size, input_size))
+    processed_images.append(thumbnail)
+    pixel_values = torch.stack([transform(img) for img in processed_images])
+    return pixel_values
+
+# Load model
+MODEL_PATH = "Baidu/Qianfan-VL-8B"  # or Qianfan-VL-3B, Qianfan-VL-70B
+model = AutoModel.from_pretrained(
+    MODEL_PATH,
+    torch_dtype=torch.bfloat16,
+    trust_remote_code=True,
+    device_map="auto"
+).eval()
+tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH, trust_remote_code=True)
+
+# Load and process image
+pixel_values = load_image("./document.png").to(torch.bfloat16)
+
+# Run OCR inference
+prompt = "<image>Please recognize all text in the image"
+with torch.no_grad():
+    response = model.chat(
+        tokenizer,
+        pixel_values=pixel_values,
+        question=prompt,
+        generation_config={"max_new_tokens": 512},
+        verbose=False
+    )
+print(response)
+```
+
+<Tip>
+  For documents with complex layouts — tables, mixed text and images, or multi-column formats — use the 70B model for highest accuracy. For real-time or edge OCR, the 3B model provides fast inference with strong performance on printed and scene text.
+</Tip>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Qianfan-OCR" icon="file-magnifying-glass" href="/capabilities/qianfan-ocr">
+    The dedicated 4B document model with Layout-as-Thought reasoning for end-to-end document parsing.
+  </Card>
+  <Card title="Chain-of-Thought reasoning" icon="brain" href="/capabilities/chain-of-thought">
+    Use CoT for multi-step math and science problem solving in the 8B and 70B models.
+  </Card>
+</CardGroup>

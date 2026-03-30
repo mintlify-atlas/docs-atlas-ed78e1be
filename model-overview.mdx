@@ -1,0 +1,168 @@
+---
+title: "Model overview"
+description: "Compare Qianfan-VL model variants — 3B, 8B, 70B, and Qianfan-OCR — and choose the right model for your use case."
+---
+
+## Model comparison
+
+All Qianfan-VL models share a 32k context window and are available on HuggingFace and ModelScope.
+
+| Model | Parameters | Context length | CoT support | Best for |
+|---|---|---|---|---|
+| **Qianfan-VL-3B** | 3B | 32k | No | Edge real-time scenarios, OCR text recognition |
+| **Qianfan-VL-8B** | 8B | 32k | Yes | Server-side general scenarios, fine-tuning optimization |
+| **Qianfan-VL-70B** | 70B | 32k | Yes | Offline data synthesis, complex reasoning computation |
+| **Qianfan-OCR** | 4B | — | Yes (Layout-as-Thought) | End-to-end document parsing, layout analysis, table extraction, formula recognition, chart understanding, KIE |
+
+## Model selection guide
+
+<Tabs>
+  <Tab title="Qianfan-VL-3B">
+    ### When to use 3B
+
+    Choose the 3B model when:
+
+    - You are deploying on **edge devices** with limited GPU memory (8 GB VRAM)
+    - You need **real-time OCR** with low latency — scene text, handwriting, printed documents
+    - Your use case does not require Chain-of-Thought reasoning
+    - You are working in a **resource-constrained environment** such as an embedded system or mobile inference server
+
+    <Note>
+      The 3B model does not support Chain-of-Thought. For math reasoning or multi-step document analysis, use the 8B or 70B model.
+    </Note>
+
+    ### Download
+
+    <CardGroup cols={2}>
+      <Card title="HuggingFace" icon="circle-h" href="https://huggingface.co/baidu/Qianfan-VL-3B">
+        `baidu/Qianfan-VL-3B`
+      </Card>
+      <Card title="ModelScope" icon="database" href="https://modelscope.cn/models/baidu-qianfan/Qianfan-VL-3B">
+        `baidu-qianfan/Qianfan-VL-3B`
+      </Card>
+    </CardGroup>
+  </Tab>
+
+  <Tab title="Qianfan-VL-8B">
+    ### When to use 8B
+
+    Choose the 8B model when:
+
+    - You need a **balanced server-side model** for general visual understanding tasks
+    - You plan to **fine-tune** the model on domain-specific data
+    - You need **Chain-of-Thought reasoning** for math, science, or teaching applications
+    - You want good OCR and document understanding without the cost of 70B
+
+    The 8B model achieves 87.72 on ChartQA_TEST and 93.54 on DocVQA_VAL, making it well-suited for most enterprise document workflows.
+
+    ### Download
+
+    <CardGroup cols={2}>
+      <Card title="HuggingFace" icon="circle-h" href="https://huggingface.co/baidu/Qianfan-VL-8B">
+        `baidu/Qianfan-VL-8B`
+      </Card>
+      <Card title="ModelScope" icon="database" href="https://modelscope.cn/models/baidu-qianfan/Qianfan-VL-8B">
+        `baidu-qianfan/Qianfan-VL-8B`
+      </Card>
+    </CardGroup>
+  </Tab>
+
+  <Tab title="Qianfan-VL-70B">
+    ### When to use 70B
+
+    Choose the 70B model when:
+
+    - You need the **highest accuracy** available in the Qianfan-VL family
+    - Your use case involves **complex mathematical reasoning** — MathVista (78.6), MathVision (50.29), MathVerse (61.04)
+    - You are running **offline data synthesis** pipelines where throughput is less critical than quality
+    - You need **CoT reasoning** at scale for research or evaluation workflows
+
+    <Warning>
+      The 70B model requires significant GPU resources. Use `device_map="auto"` to distribute across multiple GPUs. A multi-GPU server with 80 GB+ total VRAM is recommended.
+    </Warning>
+
+    ### Download
+
+    <CardGroup cols={2}>
+      <Card title="HuggingFace" icon="circle-h" href="https://huggingface.co/baidu/Qianfan-VL-70B">
+        `baidu/Qianfan-VL-70B`
+      </Card>
+      <Card title="ModelScope" icon="database" href="https://modelscope.cn/models/baidu-qianfan/Qianfan-VL-70B">
+        `baidu-qianfan/Qianfan-VL-70B`
+      </Card>
+    </CardGroup>
+  </Tab>
+
+  <Tab title="Qianfan-OCR">
+    ### When to use Qianfan-OCR
+
+    Choose Qianfan-OCR when:
+
+    - Your task is **purely document parsing** — you don't need general VLM capabilities
+    - You need **layout analysis**: bounding boxes, element types, reading order
+    - You need **end-to-end** handling of tables, formulas, charts, and key information extraction (KIE) in a single model pass
+    - You want **192-language support** across Latin, Cyrillic, Arabic, South Asian, Southeast Asian, and CJK scripts
+
+    Qianfan-OCR introduces **Layout-as-Thought**: an optional `<think>` reasoning phase where the model reasons about document structure before generating output. This is CoT applied to document layout.
+
+    **Benchmark highlights:**
+    - OmniDocBench v1.5: **93.12** (#1 end-to-end)
+    - OCRBench: **880** (#1 overall, all models)
+    - KIE avg: **87.9** (outperforms Gemini-3.1-Pro and Qwen3-VL-235B)
+    - Throughput: **1.024 pages/sec** on a single A100 (W8A8)
+
+    ### Download
+
+    <CardGroup cols={2}>
+      <Card title="HuggingFace Collection" icon="circle-h" href="https://huggingface.co/collections/baidu/qianfan-vl">
+        Qianfan-VL HuggingFace collection
+      </Card>
+      <Card title="ModelScope" icon="database" href="https://modelscope.cn/models/baidu-qianfan/Qianfan-OCR">
+        `baidu-qianfan/Qianfan-OCR`
+      </Card>
+    </CardGroup>
+
+    <Note>
+      Qianfan-OCR has its own GitHub repository and detailed documentation. See the [Qianfan-OCR capabilities page](/capabilities/qianfan-ocr) for usage instructions.
+    </Note>
+  </Tab>
+</Tabs>
+
+## Hardware considerations
+
+All models use `bfloat16` precision and support `device_map="auto"` for automatic multi-GPU distribution.
+
+```python
+model = AutoModel.from_pretrained(
+    MODEL_PATH,
+    torch_dtype=torch.bfloat16,
+    trust_remote_code=True,
+    device_map="auto"
+).eval()
+```
+
+| Model | Minimum VRAM | Recommended setup |
+|---|---|---|
+| Qianfan-VL-3B | ~8 GB | Single consumer GPU |
+| Qianfan-VL-8B | ~24 GB | Single A10G / RTX 3090 / RTX 4090 |
+| Qianfan-VL-70B | ~160 GB | Multi-GPU server (e.g., 2× A100 80G) |
+| Qianfan-OCR | ~10 GB | Single A10G / RTX 3090 |
+
+<Tip>
+  For production deployments, use vLLM with W8A8 quantization to reduce memory requirements and increase throughput. See the [vLLM inference guide](/inference/vllm) for details.
+</Tip>
+
+## Context length
+
+All Qianfan-VL models support a **32k token context window**, which is sufficient for long documents, multi-turn conversations with image history, and detailed scene descriptions. Qianfan-OCR's context length is model-dependent and detailed in its dedicated documentation.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Run your first inference with any model variant.
+  </Card>
+  <Card title="Deploy with vLLM" icon="server" href="/inference/vllm">
+    Serve Qianfan-VL at scale with an OpenAI-compatible API.
+  </Card>
+</CardGroup>

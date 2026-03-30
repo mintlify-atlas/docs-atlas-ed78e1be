@@ -1,0 +1,71 @@
+---
+title: "Training pipeline"
+description: "Qianfan-VL's four-stage progressive training strategy, large-scale Kunlun chip infrastructure, and Qianfan-OCR training specifics."
+---
+
+## Overview
+
+Qianfan-VL uses a **four-stage progressive training strategy** that builds domain capability incrementally. Each stage transitions the model from broad cross-modal grounding toward precise domain-specific alignment, carefully balancing general and professional capabilities through data ratios and training schedules designed for each phase.
+
+## Four-stage training process
+
+<Steps>
+  <Step title="Cross-modal alignment">
+    Establishes the connection between the visual encoder and the language model. This stage grounds visual representations in the language space, enabling the model to associate image regions with text tokens before any domain-specific knowledge is introduced.
+  </Step>
+  <Step title="General knowledge injection">
+    Broadens the model's general visual understanding capabilities across diverse image types and tasks. This stage uses broad-coverage multimodal data to build a strong general-purpose foundation before domain specialization begins.
+  </Step>
+  <Step title="Domain-enhanced knowledge injection">
+    Targets the high-value enterprise domains where Qianfan-VL is designed to excel: OCR, document parsing, mathematical reasoning, chart understanding, and table extraction. Training data at this stage is produced by the [data synthesis pipeline](/training/data-synthesis), which combines traditional CV models with programmatic generation to cover long-tail scenarios.
+  </Step>
+  <Step title="Post-training alignment">
+    Refines the model's instruction-following behavior and output quality. This stage aligns the model to user intent, ensuring it produces well-formatted, accurate responses across all supported tasks.
+  </Step>
+</Steps>
+
+<Info>
+  This progressive strategy is designed to preserve general capabilities at every stage. Data ratios and training schedules are carefully tuned so that domain injection in stage 3 does not degrade the general knowledge acquired in stage 2.
+</Info>
+
+## Large-scale infrastructure
+
+The full Qianfan-VL family (3B, 8B, and 70B) was trained on Baidu's self-developed **Kunlun P800** chips using an ultra-large-scale distributed training system.
+
+| Metric | Value |
+|---|---|
+| Chips | 5,000+ Kunlun P800 |
+| Training tokens | 3T |
+| Cluster scaling efficiency | 90%+ |
+
+### Parallelism and optimization
+
+Training at this scale requires coordinated use of three complementary techniques:
+
+- **3D parallel training strategy** — combines data, tensor, and pipeline parallelism to distribute computation and model state across thousands of chips efficiently.
+- **Communication-computation fusion technology** — overlaps gradient communication with forward/backward computation, reducing idle time at chip boundaries and sustaining high throughput across the cluster.
+
+Together these techniques achieve 90%+ cluster scaling efficiency — meaning adding more chips produces near-linear throughput gains.
+
+## Qianfan-OCR training
+
+Qianfan-OCR follows the same four-stage strategy with a dedicated compute allocation:
+
+| Metric | Value |
+|---|---|
+| Chips | 1,024 Kunlun P800 |
+| Training tokens | 2.85T |
+| Training stages | 4 |
+
+Qianfan-OCR is a 4B end-to-end model trained to unify document parsing, layout analysis, table extraction, formula recognition, chart understanding, and key information extraction in a single model pass. Its training data and stage design reflect the specialized demands of these document-centric tasks.
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Model architecture" icon="cubes" href="/training/architecture">
+    InternVL foundation, dynamic tiling, and model family specifications.
+  </Card>
+  <Card title="Data synthesis" icon="flask" href="/training/data-synthesis">
+    How training data is produced across OCR and document understanding tasks.
+  </Card>
+</CardGroup>

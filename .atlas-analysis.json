@@ -1,0 +1,78 @@
+{
+  "projectType": "ai-ml",
+  "projectName": "Qianfan-VL",
+  "projectDescription": "A family of domain-enhanced vision-language models (3B–70B) built for enterprise OCR, document understanding, and multimodal reasoning.",
+  "theme": "luma",
+  "primaryColor": "#912d37",
+  "lightColor": "#776f67",
+  "darkColor": "#d3cfcc",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "model-overview"
+            ]
+          },
+          {
+            "group": "Inference & Deployment",
+            "pages": [
+              "inference/transformers",
+              "inference/vllm",
+              "inference/api-server"
+            ]
+          },
+          {
+            "group": "Capabilities",
+            "pages": [
+              "capabilities/ocr-document",
+              "capabilities/chain-of-thought",
+              "capabilities/multimodal-reasoning",
+              "capabilities/qianfan-ocr"
+            ]
+          },
+          {
+            "group": "Training & Architecture",
+            "pages": [
+              "training/architecture",
+              "training/pipeline",
+              "training/data-synthesis"
+            ]
+          },
+          {
+            "group": "Benchmarks & Research",
+            "pages": [
+              "benchmarks/general",
+              "benchmarks/ocr-document",
+              "benchmarks/math-reasoning",
+              "research/citation"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Multi-size model family: 3B (edge), 8B (server), 70B (complex reasoning)",
+    "Best-in-class OCR covering handwriting, printed text, scene text, formulas, and 192 languages",
+    "Chain-of-Thought reasoning for complex mathematics and visual problem-solving",
+    "Qianfan-OCR 4B with Layout-as-Thought for end-to-end document parsing",
+    "OpenAI-compatible API via vLLM deployment",
+    "Four-stage progressive training on 3T tokens with Kunlun P800 chips",
+    "High-precision data synthesis pipeline for OCR, charts, tables, and formulas"
+  ],
+  "publicApiSurface": [
+    "AutoModel.from_pretrained('baidu/Qianfan-VL-{3B,8B,70B}')",
+    "AutoTokenizer.from_pretrained('baidu/Qianfan-VL-{3B,8B,70B}')",
+    "model.chat(tokenizer, pixel_values, question, generation_config)",
+    "load_image(image_file, input_size, max_num)",
+    "dynamic_preprocess(image, min_num, max_num, image_size, use_thumbnail)",
+    "build_transform(input_size)",
+    "POST /v1/chat/completions (OpenAI-compatible, via vLLM)"
+  ]
+}

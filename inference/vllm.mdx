@@ -1,0 +1,222 @@
+---
+title: "Deploy with vLLM"
+description: "Run Qianfan-VL as a high-throughput OpenAI-compatible API service using vLLM's official Docker image."
+---
+
+vLLM provides continuous batching, PagedAttention, and an OpenAI-compatible REST API — making it the recommended approach for production deployments of Qianfan-VL.
+
+## What vLLM provides
+
+- **High-throughput inference** — continuous batching processes many concurrent requests on the same GPU(s)
+- **OpenAI-compatible API** — drop-in replacement for the `/v1/chat/completions` endpoint
+- **Multi-GPU support** — tensor parallelism across multiple GPUs via `--tensor-parallel-size`
+- **Efficient memory management** — PagedAttention reduces KV cache fragmentation
+
+## Prerequisites
+
+- Docker with GPU support (`nvidia-container-toolkit`)
+- NVIDIA drivers compatible with your CUDA version
+- The Qianfan-VL model weights downloaded locally
+
+## Deployment
+
+<Warning>
+  You **must** pass `--hf-overrides '{"architectures":["InternVLChatModel"],"model_type":"internvl_chat"}'` when starting the server. Qianfan-VL is built on the InternVL architecture, and without this flag vLLM cannot resolve the correct model class from the `config.json`.
+</Warning>
+
+<Steps>
+  <Step title="Download the model weights">
+    Download the model from Hugging Face or ModelScope to a local directory before starting the container.
+
+    <Tabs>
+      <Tab title="Qianfan-VL-3B">
+        ```bash
+        huggingface-cli download Baidu/Qianfan-VL-3B --local-dir /path/to/Qianfan-VL-3B
+        ```
+      </Tab>
+      <Tab title="Qianfan-VL-8B">
+        ```bash
+        huggingface-cli download Baidu/Qianfan-VL-8B --local-dir /path/to/Qianfan-VL-8B
+        ```
+      </Tab>
+      <Tab title="Qianfan-VL-70B">
+        ```bash
+        huggingface-cli download Baidu/Qianfan-VL-70B --local-dir /path/to/Qianfan-VL-70B
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Start the vLLM service">
+    Mount your local model directory into the container and start the server. The example below uses the 8B model:
+
+    ```bash
+    docker run -d --name qianfan-vl \
+      --gpus all \
+      -v /path/to/Qianfan-VL-8B:/model \
+      -p 8000:8000 \
+      --ipc=host \
+      vllm/vllm-openai:latest \
+      --model /model \
+      --served-model-name qianfan-vl \
+      --trust-remote-code \
+      --hf-overrides '{"architectures":["InternVLChatModel"],"model_type":"internvl_chat"}'
+    ```
+
+    For the 70B model across multiple GPUs, add `--tensor-parallel-size 4` (adjust to your GPU count).
+
+    <Tabs>
+      <Tab title="Qianfan-VL-3B">
+        ```bash
+        docker run -d --name qianfan-vl \
+          --gpus all \
+          -v /path/to/Qianfan-VL-3B:/model \
+          -p 8000:8000 \
+          --ipc=host \
+          vllm/vllm-openai:latest \
+          --model /model \
+          --served-model-name qianfan-vl \
+          --trust-remote-code \
+          --hf-overrides '{"architectures":["InternVLChatModel"],"model_type":"internvl_chat"}'
+        ```
+      </Tab>
+      <Tab title="Qianfan-VL-8B">
+        ```bash
+        docker run -d --name qianfan-vl \
+          --gpus all \
+          -v /path/to/Qianfan-VL-8B:/model \
+          -p 8000:8000 \
+          --ipc=host \
+          vllm/vllm-openai:latest \
+          --model /model \
+          --served-model-name qianfan-vl \
+          --trust-remote-code \
+          --hf-overrides '{"architectures":["InternVLChatModel"],"model_type":"internvl_chat"}'
+        ```
+      </Tab>
+      <Tab title="Qianfan-VL-70B">
+        ```bash
+        docker run -d --name qianfan-vl \
+          --gpus all \
+          -v /path/to/Qianfan-VL-70B:/model \
+          -p 8000:8000 \
+          --ipc=host \
+          vllm/vllm-openai:latest \
+          --model /model \
+          --served-model-name qianfan-vl \
+          --trust-remote-code \
+          --tensor-parallel-size 4 \
+          --hf-overrides '{"architectures":["InternVLChatModel"],"model_type":"internvl_chat"}'
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Verify the server is ready">
+    The server logs `Application startup complete` when it is ready to accept requests. You can also poll the models endpoint:
+
+    ```bash
+    curl http://localhost:8000/v1/models
+    ```
+  </Step>
+
+  <Step title="Send a request">
+    Pass an image URL and a text prompt in the `messages` array:
+
+    <CodeGroup>
+
+    ```bash curl
+    curl 'http://127.0.0.1:8000/v1/chat/completions' \
+      --header 'Content-Type: application/json' \
+      --data '{
+        "model": "qianfan-vl",
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "image_url",
+                "image_url": {
+                  "url": "https://example.com/image.jpg"
+                }
+              },
+              {
+                "type": "text",
+                "text": "<image>Please recognize all text in the image"
+              }
+            ]
+          }
+        ]
+      }'
+    ```
+
+    ```python Python (requests)
+    import requests
+
+    response = requests.post(
+        "http://127.0.0.1:8000/v1/chat/completions",
+        json={
+            "model": "qianfan-vl",
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": "https://example.com/image.jpg"
+                            }
+                        },
+                        {
+                            "type": "text",
+                            "text": "<image>Please recognize all text in the image"
+                        }
+                    ]
+                }
+            ]
+        }
+    )
+
+    print(response.json()["choices"][0]["message"]["content"])
+    ```
+
+    ```python Python (openai)
+    from openai import OpenAI
+
+    client = OpenAI(base_url="http://127.0.0.1:8000/v1", api_key="unused")
+
+    response = client.chat.completions.create(
+        model="qianfan-vl",
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": "https://example.com/image.jpg"}
+                    },
+                    {
+                        "type": "text",
+                        "text": "<image>Please recognize all text in the image"
+                    }
+                ]
+            }
+        ]
+    )
+
+    print(response.choices[0].message.content)
+    ```
+
+    </CodeGroup>
+  </Step>
+</Steps>
+
+## Useful vLLM flags
+
+| Flag                        | Description                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------ |
+| `--max-model-len`           | Override the maximum context length (in tokens). Reduces memory usage for long-context models.  |
+| `--gpu-memory-utilization`  | Fraction of GPU VRAM reserved for the KV cache (default `0.9`). Lower this if you run out of memory. |
+| `--tensor-parallel-size`    | Number of GPUs to split the model across. Required for 70B on consumer GPUs.                    |
+| `--max-num-seqs`            | Maximum number of sequences processed in a single iteration. Controls throughput vs. latency.   |
+| `--trust-remote-code`       | Required for Qianfan-VL to load its custom model code.                                          |

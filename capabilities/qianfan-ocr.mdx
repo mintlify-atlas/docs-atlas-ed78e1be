@@ -1,0 +1,100 @@
+---
+title: "Qianfan-OCR"
+description: "A dedicated 4B end-to-end document parsing model with Layout-as-Thought reasoning. Released 2026/03/18."
+---
+
+<Note>
+  Qianfan-OCR is a **separate model** from the Qianfan-VL series (3B/8B/70B). It has its own GitHub repository, architecture, and training pipeline, purpose-built for document parsing rather than general vision-language tasks. See [github.com/baidubce/Qianfan-OCR](https://github.com/baidubce/Qianfan-OCR) for full usage instructions.
+</Note>
+
+## What is Qianfan-OCR?
+
+Released on 2026/03/18, Qianfan-OCR is a 4B end-to-end document intelligence model that unifies detection, recognition, and language reasoning in a single model pass. There is no pipeline chaining — no separate detection model, recognition model, and downstream LLM. Everything from layout analysis to key information extraction happens within one model.
+
+The key innovation is **Layout-as-Thought**: an optional `<think>` phase where the model reasons about bounding boxes, element types, and reading order before generating its output. Think of it as Chain-of-Thought applied to document layout.
+
+## Capabilities
+
+<CardGroup cols={2}>
+  <Card title="Document parsing" icon="file-lines">
+    Parse complex document structures — research papers, contracts, invoices, forms — into clean, structured output.
+  </Card>
+  <Card title="Layout analysis" icon="table-cells-large">
+    Identify and classify layout elements: text blocks, headings, figures, tables, captions, and footers, with bounding box coordinates.
+  </Card>
+  <Card title="Table extraction" icon="table">
+    Extract structured tables from documents, preserving row and column relationships even in complex merged-cell layouts.
+  </Card>
+  <Card title="Formula recognition" icon="square-root-variable">
+    Recognize and transcribe mathematical formulas from printed and typeset documents.
+  </Card>
+  <Card title="Chart understanding" icon="chart-bar">
+    Interpret charts and figures embedded in documents, extracting data and answering questions about visual content.
+  </Card>
+  <Card title="Key information extraction" icon="key">
+    Extract structured fields (KIE) from semi-structured documents such as invoices, receipts, and ID cards — without manual template configuration.
+  </Card>
+</CardGroup>
+
+## Layout-as-Thought
+
+Layout-as-Thought is Qianfan-OCR's reasoning mechanism for document structure. When enabled, the model uses a `<think>` phase to reason about:
+
+- **Bounding boxes** — where each element is located on the page
+- **Element types** — text block, table, figure, formula, caption, etc.
+- **Reading order** — the logical sequence in which elements should be read
+
+This reasoning phase is optional. When activated via a thinking-style prompt, it improves accuracy on complex layouts with overlapping elements, multi-column text, and embedded figures.
+
+## Key statistics
+
+| Metric | Value |
+|---|---|
+| **OmniDocBench v1.5** | 93.12 (#1 end-to-end) |
+| **OCRBench** | 880 (#1 overall, all models) |
+| **KIE avg** | 87.9 (outperforms Gemini-3.1-Pro and Qwen3-VL-235B) |
+| **Throughput** | 1.024 pages/sec on a single A100 (W8A8) |
+| **Languages supported** | 192 (Latin, Cyrillic, Arabic, South Asian, Southeast Asian, CJK) |
+| **Model size** | 4B parameters |
+| **Training compute** | 1,024 Kunlun P800 chips, 2.85T tokens, 4 stages |
+
+## Training details
+
+Qianfan-OCR was trained on 1,024 Kunlun P800 chips, processing 2.85T tokens across 4 training stages. The multi-stage pipeline progressively builds document understanding from low-level OCR recognition to high-level layout reasoning and key information extraction.
+
+## Language support
+
+Qianfan-OCR supports **192 languages** across multiple script families:
+
+- Latin scripts (European languages, Vietnamese, etc.)
+- Cyrillic scripts (Russian, Ukrainian, Bulgarian, etc.)
+- Arabic script (Arabic, Persian, Urdu, etc.)
+- South Asian scripts (Hindi, Bengali, Tamil, etc.)
+- Southeast Asian scripts (Thai, Khmer, Myanmar, etc.)
+- CJK scripts (Chinese, Japanese, Korean)
+
+## Links
+
+<CardGroup cols={2}>
+  <Card title="GitHub — Qianfan-OCR" icon="github" href="https://github.com/baidubce/Qianfan-OCR">
+    Source code, usage instructions, and examples for the Qianfan-OCR model.
+  </Card>
+  <Card title="HuggingFace collection" icon="circle-h" href="https://huggingface.co/collections/baidu/qianfan-vl">
+    Download Qianfan-OCR and all Qianfan-VL models from the Baidu HuggingFace collection.
+  </Card>
+</CardGroup>
+
+<Info>
+  The paper describing Qianfan-OCR's architecture and training methodology is available at [arxiv.org/abs/2603.13398](https://arxiv.org/abs/2603.13398). The model is also available on ModelScope at `baidu-qianfan/Qianfan-OCR`.
+</Info>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="OCR & Document Understanding" icon="file-magnifying-glass" href="/capabilities/ocr-document">
+    OCR capabilities and benchmarks for the Qianfan-VL 3B/8B/70B models.
+  </Card>
+  <Card title="Model overview" icon="layer-group" href="/model-overview">
+    Compare all models in the Qianfan-VL family, including Qianfan-OCR.
+  </Card>
+</CardGroup>

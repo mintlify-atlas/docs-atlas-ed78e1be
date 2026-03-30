@@ -1,0 +1,40 @@
+---
+title: "General Capability Benchmarks"
+description: "General capability evaluation results for Qianfan-VL models across 12 benchmarks, compared against InternVL3 and Qwen2.5-VL."
+---
+
+<Note>
+  Bold values indicate top-2 rankings among all models in each benchmark row.
+</Note>
+
+## General capability evaluation
+
+| Benchmark | Qianfan-VL-3B | Qianfan-VL-8B | Qianfan-VL-70B | InternVL3-8B | InternVL3-78B | Qwen2.5-VL-7B | Qwen2.5-VL-72B |
+|---|---|---|---|---|---|---|---|
+| **A-Bench_VAL** | 75.65 | 75.72 | **78.1** | 75.86 | 75.86 | 76.49 | **79.22** |
+| **CCBench** | 66.86 | 70.39 | **80.98** | **77.84** | 70.78 | 57.65 | 73.73 |
+| **SEEDBench_IMG** | 76.55 | 78.02 | **79.13** | 77.00 | 77.52 | 76.98 | **78.34** |
+| **SEEDBench2_Plus** | 67.59 | 70.97 | **73.17** | 69.52 | 68.47 | 70.93 | **73.25** |
+| **ScienceQA_TEST** | 95.19 | **97.62** | **98.76** | 97.97 | 97.17 | 85.47 | 92.51 |
+| **ScienceQA_VAL** | 93.85 | **97.62** | **98.81** | 97.81 | 95.14 | 83.59 | 91.32 |
+| **MMT-Bench_VAL** | 62.23 | 63.22 | **71.06** | 65.17 | 63.67 | 61.40 | **69.49** |
+| **MTVQA_TEST** | 26.5 | 30.14 | **32.18** | 30.30 | 27.62 | 29.08 | **31.48** |
+| **BLINK** | 49.97 | 56.81 | **59.44** | 55.87 | 51.87 | 54.55 | **63.02** |
+| **MMStar** | 57.93 | 64.07 | **69.47** | **68.40** | 66.07 | 61.53 | 66.00 |
+| **POPE** | 85.08 | 86.06 | **88.97** | **90.59** | 88.87 | 85.97 | 83.35 |
+| **RefCOCO (Avg)** | 85.94 | 89.37 | **91.01** | 89.65 | **91.40** | 86.56 | 90.25 |
+
+## Key highlights
+
+Qianfan-VL-70B achieves top-2 performance on 10 of 12 benchmarks in this evaluation:
+
+- **CCBench** — 80.98, ranking first overall by a margin of 3.14 points over InternVL3-8B (77.84)
+- **ScienceQA_TEST** — 98.76, highest score in the comparison
+- **ScienceQA_VAL** — 98.81, highest score in the comparison
+- **MMT-Bench_VAL** — 71.06, ranking first overall
+- **MMStar** — 69.47, ranking first overall
+- **MathVista** — see [Mathematical Reasoning Benchmarks](/benchmarks/math-reasoning) for CoT-based evaluation
+
+<Tip>
+  Qianfan-VL-8B also reaches top-2 on ScienceQA_TEST (97.62) and ScienceQA_VAL (97.62), making it a strong server-side choice for science and education workloads without the resource requirements of the 70B model.
+</Tip>
